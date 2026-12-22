@@ -4,29 +4,31 @@
 
 <h1 align="center">XLauncher</h1>
 
-<p align="center">Швидкий лаунчер Minecraft: Tauri 2, Rust і Svelte 5.</p>
+<p align="center">Fast Minecraft launcher built with Tauri 2, Rust, and Svelte 5.</p>
 
-## Можливості
+## Features
 
-- Інсталяції зі значками-блоками, які обираються під час створення
-- Праворуч каталог Modrinth: моди, шейдери та ресурспаки лише під версію й завантажувач обраної інсталяції
-- Vanilla з 1.12.2 і Fabric з 1.14, Java від Mojang завантажується автоматично
-- Профіль зі скіном-кубом: нік і власний скін змінюються по кліку
-- Пакет оптимізації (Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix)
+- Installations with block icons chosen during creation
+- Modrinth catalog on the right: mods, shaders, and resource packs filtered specifically for the selected installation's version and loader
+- Vanilla from 1.12.2 and Fabric from 1.14, with Mojang's Java downloaded automatically
+- Profile with a cube skin preview: nickname and custom skin can be changed with a click
+- Optimization pack (Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, ModernFix)
 
-## Чому запуск швидкий
+I’m just experimenting with Rust, so I can’t promise the launcher will work perfectly, but it has passed all my tests and bug hunts.
 
-| Крок | Що робиться |
+## Why launching is fast
+
+| Step | What it does |
 | --- | --- |
-| Перевірка файлів | Кеш `cache/files.json`: шлях, розмір і час зміни. SHA-1 рахується лише для нових або змінених файлів |
-| Паралелізм | Аудит файлів через rayon у `spawn_blocking`, завантаження через tokio, 32 з'єднання, HTTP/2, один спільний `reqwest::Client` |
-| Natives | Розпаковуються один раз, далі працює маркер `.extracted` |
-| JVM | Налаштований G1GC, запуск без вікна консолі |
-| Профілювання | Тривалість кожного кроку пишеться в `timings.log` у папці інсталяції |
+| File verification | `cache/files.json` cache: path, size, and modification time. SHA-1 is calculated only for new or modified files |
+| Parallelism | File audit via rayon in `spawn_blocking`, downloads via tokio, 32 connections, HTTP/2, single shared `reqwest::Client` |
+| Natives | Extracted once, then tracked by a `.extracted` marker |
+| JVM | Tuned G1GC, launched without a console window |
+| Profiling | Duration of each step is written to `timings.log` in the installation folder |
 
-## Збірка (Windows)
+## Building (Windows)
 
-Потрібні Rust 1.80+, Node.js 20+ і WebView2.
+Requires Rust 1.80+, Node.js 20+, and WebView2.
 
 ```
 npm install
@@ -34,17 +36,29 @@ npm run tauri dev
 npm run tauri build
 ```
 
-Інсталятор з'явиться в `src-tauri/target/release/bundle/nsis`.
+The installer will appear in `src-tauri/target/release/bundle/nsis`.
 
-## Структура
+## Structure
 
-- `src-tauri/src/filecache.rs`: кеш метаданих і паралельний аудит
-- `src-tauri/src/install.rs`: бібліотеки, асети, клієнт, Java
-- `src-tauri/src/natives.rs`: одноразове розпакування natives
-- `src-tauri/src/launch.rs`: аргументи JVM і запуск процесу
-- `src-tauri/src/modrinth.rs`: пошук і встановлення з залежностями
-- `src-tauri/src/skin.rs`: скін гравця
-- `src-tauri/src/timings.rs`: замір етапів запуску
-- `src/`: інтерфейс
+- `src-tauri/src/filecache.rs`: metadata cache and parallel audit
+- `src-tauri/src/install.rs`: libraries, assets, client, Java
+- `src-tauri/src/natives.rs`: one-time natives extraction
+- `src-tauri/src/launch.rs`: JVM arguments and process launch
+- `src-tauri/src/modrinth.rs`: search and installation with dependencies
+- `src-tauri/src/skin.rs`: player skin
+- `src-tauri/src/timings.rs`: launch step timing
+- `src/`: user interface
 
-Дані лаунчера лежать у `%APPDATA%\net.xlauncher.app`.
+Launcher data is stored in `%APPDATA%\net.xlauncher.app`.
+
+## License
+
+**Copyright © 2026 XLauncher**
+
+All Rights Reserved.
+
+XLauncher is proprietary software.
+
+No part of this project may be copied, modified, distributed, published, or used without prior written permission from the copyright holder.
+
+All rights reserved.
