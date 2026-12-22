@@ -12,7 +12,7 @@
   <a href="https://github.com/modaandmeliss-droid/Xlauncher/releases">All releases</a>
 </p>
 
-> Windows installer downloads are published automatically when a version tag (for example, `v0.1.1`) is pushed.
+> Windows installer downloads are published automatically when a version tag (for example, `v0.1.0`) is pushed.
 
 ## Features
 
