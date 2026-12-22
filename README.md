@@ -6,6 +6,14 @@
 
 <p align="center">Fast Minecraft launcher built with Tauri 2, Rust, and Svelte 5.</p>
 
+<p align="center">
+  <a href="https://github.com/modaandmeliss-droid/Xlauncher/releases/latest"><strong>⬇️ Download for Windows</strong></a>
+  ·
+  <a href="https://github.com/modaandmeliss-droid/Xlauncher/releases">All releases</a>
+</p>
+
+> Windows installer downloads are published automatically when a version tag (for example, `v0.1.1`) is pushed.
+
 ## Features
 
 - Installations with block icons chosen during creation
@@ -30,7 +38,7 @@ I’m just experimenting with Rust, so I can’t promise the launcher will work 
 
 Requires Rust 1.80+, Node.js 20+, and WebView2.
 
-```
+```bash
 npm install
 npm run tauri dev
 npm run tauri build
@@ -49,7 +57,20 @@ The installer will appear in `src-tauri/target/release/bundle/nsis`.
 - `src-tauri/src/timings.rs`: launch step timing
 - `src/`: user interface
 
-Launcher data is stored in `%APPDATA%\net.xlauncher.app`.
+Launcher data is stored in `%APPDATA%\\net.xlauncher.app`.
+
+## Creating a release
+
+1. Update the version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` so they match.
+2. Create and push a version tag, for example:
+
+   ```bash
+   git tag v0.1.1
+   git push origin v0.1.1
+   ```
+
+3. GitHub Actions builds the Windows NSIS installer and attaches the `.exe` to the GitHub Release.
+4. Download the latest installer from the button at the top of this README.
 
 ## License
 
