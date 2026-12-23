@@ -6,6 +6,7 @@
   import Icon from '../lib/Icon.svelte';
   import wheel from '../assets/color-wheel.png';
   import LanguagePicker from '../lib/LanguagePicker.svelte';
+  import SnowToggle from '../lib/SnowToggle.svelte';
 
   let taps = 0;
   function secret() {
@@ -75,6 +76,8 @@
     <input type="checkbox" bind:checked={draft.oled} onchange={() => { applyTheme(draft.oled); commit(); }} />
     <span><b>{t('oled')}</b><small>{t('oledHint')}</small></span>
   </label>
+
+  <SnowToggle />
 
   <label class="toggle">
     <input type="checkbox" bind:checked={draft.optimized_jvm} onchange={commit} />
