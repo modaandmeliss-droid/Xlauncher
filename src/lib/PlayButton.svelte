@@ -2,11 +2,10 @@
   import { app, current } from './state.svelte.js';
   import { t } from './i18n.svelte.js';
   import { play, stopGame } from './actions.svelte.js';
-  import { phaseOf, percent, stageText } from './stage.svelte.js';
+  import { phaseOf, stageText } from './stage.svelte.js';
 
   const inst = $derived(current());
   const phase = $derived(phaseOf());
-  const fill = $derived(phase === 'preparing' && app.progress.stage === 'download' ? percent() : 0);
   const stage = $derived(stageText());
   const subtitle = $derived.by(() => {
     const { mc_version: mc, loader, loader_version: build } = inst ?? {};
@@ -20,14 +19,15 @@
 
 {#if inst}
   <div class="cta">
-    {#if phase === 'running' || phase === 'loading'}
+    {#if phase === 'running'}
       <button class="play stop" onclick={stopGame}>
-        {#if phase === 'loading'}<span class="line load"></span>{/if}
-        <b>{t('stop')}</b>
+        <span class="inner">
+          <b>{t('stop')}</b>
+          <small>{subtitle}</small>
+        </span>
       </button>
     {:else}
       <button class="play" disabled={phase === 'preparing'} onclick={play}>
-        {#if phase === 'preparing'}<span class="line" style:width="{fill * 0.7}%"></span>{/if}
         <span class="inner">
           <b>{phase === 'preparing' ? stage : inst.ready ? t('play') : t('download')}</b>
           <small>{subtitle}</small>
@@ -47,7 +47,7 @@
     padding: 0 10px;
     border-radius: 6px;
     background: var(--brand);
-    color: var(--brand-ink);
+    color: #0a0a0a;
     display: grid;
     place-items: center;
     text-align: center;
@@ -57,9 +57,6 @@
   .inner { position: relative; display: grid; max-width: 100%; }
   .play b { font-size: 18px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.15; }
   .play small { font-size: 12px; font-weight: 500; line-height: 1.2; }
-  .inner b, .inner small, .play.stop b, .play.stop small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .line { position: absolute; left: 0; bottom: 0; height: 5px; background: rgba(255, 255, 255, 0.85); transition: width 0.2s linear; }
-  .load { animation: load 40s cubic-bezier(0.1, 0.7, 0.3, 1) forwards; }
-  @keyframes load { from { width: 70%; } to { width: 97%; } }
-  .play.stop { background: var(--danger); color: #fff; }
+  .inner b, .inner small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .play.stop { background: var(--danger); }
 </style>

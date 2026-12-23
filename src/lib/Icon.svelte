@@ -3,6 +3,8 @@
 
   const paths = {
     back: 'M19 12H5m6-6l-6 6 6 6',
+    refresh: 'M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5',
+    home: 'M4 11l8-7 8 7M6 10v10h12V10',
     pencil: 'M4 20h4L19 9l-4-4L4 16z',
     close: 'M6 6l12 12M18 6L6 18',
     min: 'M5 12h14',

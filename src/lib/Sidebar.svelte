@@ -57,6 +57,9 @@
     <button class="item" onclick={() => (app.view = 'settings')}>
       <Icon name="gear" size={18} solid />{t('launcherSettings')}
     </button>
+    <button class="item" class:on={app.view === 'home'} onclick={() => ((app.view = 'home'), (app.homeTab = 'welcome'))}>
+      <Icon name="home" size={18} />{t('home')}
+    </button>
     <button class="item" class:on={app.view === 'mods'} onclick={() => (app.view = 'mods')}>
       <Icon name="puzzle" size={18} solid />{t('tabMods')}
     </button>
@@ -126,7 +129,7 @@
   .list { list-style: none; margin: 0; padding: 0 4px; flex: 1; overflow-y: auto; min-height: 0; background: repeating-linear-gradient(var(--stripe) 0 32px, transparent 32px 64px) local; background-clip: content-box; }
   li { display: flex; align-items: center; height: 32px; color: var(--mute); }
   li:hover { background: var(--nav-hover); color: var(--text); }
-  li.on { background: var(--brand); color: var(--brand-ink); }
+  li.on { background: var(--brand); color: #0a0a0a; }
   .row { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 8px; text-align: left; }
   .row img { flex: none; }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }

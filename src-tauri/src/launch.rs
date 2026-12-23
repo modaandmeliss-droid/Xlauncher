@@ -151,6 +151,16 @@ pub fn open_folder(path: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn open_target(target: &Path) -> Result<()> {
+    #[cfg(windows)]
+    if !crate::window::open(target) {
+        crate::error::bail!("could not open {}", target.display());
+    }
+    #[cfg(not(windows))]
+    std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(target).spawn()?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

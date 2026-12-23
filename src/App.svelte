@@ -11,6 +11,7 @@
   import Debug from './lib/Debug.svelte';
   import Wardrobe from './lib/Wardrobe.svelte';
   import Launching from './lib/Launching.svelte';
+  import Home from './views/Home.svelte';
   import Mods from './views/Mods.svelte';
   import Settings from './views/Settings.svelte';
   import Utilities from './views/Utilities.svelte';
@@ -39,7 +40,7 @@
     <div class="body" class:full={app.view === 'settings'}>
       {#if app.view !== 'settings'}<Sidebar />{/if}
       <main>
-        {#if app.view === 'settings'}<Settings />{:else if app.view === 'utils'}<Utilities />{:else}<Mods /><Launching />{/if}
+        {#if app.view === 'settings'}<Settings />{:else if app.view === 'utils'}<Utilities />{:else if app.view === 'home'}<Home /><Launching />{:else}<Mods /><Launching />{/if}
       </main>
     </div>
   </div>

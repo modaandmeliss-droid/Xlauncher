@@ -5,6 +5,7 @@ mod filecache;
 mod install;
 mod java;
 mod launch;
+mod logs;
 mod loaders;
 mod modrinth;
 mod monitor;
@@ -51,6 +52,7 @@ struct AppState {
     total_ram_mb: u32,
     games: Mutex<HashMap<String, u32>>,
     monitor: Mutex<monitor::Monitor>,
+    started: Mutex<HashMap<String, std::time::SystemTime>>,
 }
 
 const SEARCH_TTL: Duration = Duration::from_secs(600);
@@ -190,6 +192,7 @@ async fn create_instance(
     options: Options,
 ) -> Result<StateDto> {
     check_custom(path.as_deref(), resolution)?;
+    check_versions(&mc_version, loader_version.as_deref())?;
     let name = name.trim().to_string();
     if name.is_empty() || name.chars().count() > 32 || mc_version.trim().is_empty() {
         bail!("invalid instance name or version");
@@ -239,6 +242,7 @@ async fn update_instance(
     options: Options,
 ) -> Result<StateDto> {
     check_custom(path.as_deref(), resolution)?;
+    check_versions(&mc_version, loader_version.as_deref())?;
     *s.prepare_lock.lock().await = None;
     if s.active().contains_key(&id) {
         bail!("stop the game first");
@@ -270,6 +274,13 @@ async fn update_instance(
     Ok(snapshot(&s))
 }
 
+fn check_versions(mc: &str, loader: Option<&str>) -> Result<()> {
+    if !store::valid_version(mc) || loader.is_some_and(|v| !v.is_empty() && !store::valid_version(v)) {
+        bail!("invalid version");
+    }
+    Ok(())
+}
+
 fn check_custom(path: Option<&Path>, resolution: Option<(u32, u32)>) -> Result<()> {
     if path.is_some_and(|p| !p.is_absolute()) {
         bail!("the game folder must be a full path");
@@ -280,7 +291,7 @@ fn check_custom(path: Option<&Path>, resolution: Option<(u32, u32)>) -> Result<(
     Ok(())
 }
 
-fn game_shown(app: &AppHandle, id: &str) {
+fn game_started(app: &AppHandle, id: &str) {
     if app.state::<AppState>().active().contains_key(id) {
         announce(app, id, "running");
         if let Ok(i) = app.state::<AppState>().store.instance(id) {
@@ -299,17 +310,14 @@ fn game_shown(app: &AppHandle, id: &str) {
 }
 
 #[cfg(windows)]
-fn watch_window(app: &AppHandle, id: &str, pid: Option<u32>, resolution: Option<(u32, u32)>) {
-    let (app, id) = (app.clone(), id.to_string());
-    if let Some(pid) = pid {
-        window::watch(pid, resolution, move || game_shown(&app, &id));
+fn fit_window(pid: Option<u32>, resolution: Option<(u32, u32)>) {
+    if let Some((pid, size)) = pid.zip(resolution) {
+        window::watch(pid, size);
     }
 }
 
 #[cfg(not(windows))]
-fn watch_window(app: &AppHandle, id: &str, _: Option<u32>, _: Option<(u32, u32)>) {
-    game_shown(app, id);
-}
+fn fit_window(_: Option<u32>, _: Option<(u32, u32)>) {}
 
 #[tauri::command]
 async fn enrich_installed(app: AppHandle, s: State<'_, AppState>, kind: String, instance_id: String) -> Result<Vec<modrinth::Installed>> {
@@ -510,7 +518,7 @@ async fn save_settings(app: AppHandle, s: State<'_, AppState>, mut settings: Set
     settings.java_path = settings.java_path.trim().to_string();
     settings.extra_jvm_args = settings.extra_jvm_args.trim().to_string();
     if !matches!(settings.language.as_str(), "uk" | "ru" | "en") {
-        settings.language = "uk".into();
+        settings.language = "en".into();
     }
     if !store::valid_accent(&settings.accent) {
         settings.accent = store::DEFAULT_ACCENT.into();
@@ -605,6 +613,7 @@ async fn start(app: &AppHandle, s: &AppState, id: &str) -> Result<()> {
         }
     };
     let agent = host.as_ref().map(|h| h.agent.as_str());
+    s.started.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_string(), std::time::SystemTime::now());
     let mut child = launch::build(&s.store, &inst, &account, &data.settings, &prep, agent)?.spawn()?;
     timings.mark("spawn java");
     if let Some(pid) = child.id() {
@@ -615,8 +624,8 @@ async fn start(app: &AppHandle, s: &AppState, id: &str) -> Result<()> {
     let _ = tokio::fs::write(s.store.instance_dir(id).join("timings.log"), report).await;
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     s.active().insert(id.to_string(), Some(stop_tx));
-    announce(app, id, "loading");
-    watch_window(app, id, child.id(), inst.resolution);
+    game_started(app, id);
+    fit_window(child.id(), inst.resolution);
 
     let (app, id) = (app.clone(), id.to_string());
     tauri::async_runtime::spawn(async move {
@@ -759,6 +768,100 @@ async fn install_optimization(app: AppHandle, s: State<'_, AppState>, instance_i
 }
 
 #[tauri::command]
+async fn optimization_status(app: AppHandle, s: State<'_, AppState>, instance_id: String) -> Result<modrinth::PackStatus> {
+    let inst = s.store.instance(&instance_id)?;
+    if inst.loader != Loader::Fabric {
+        bail!("the optimization pack needs a Fabric instance");
+    }
+    let emit = emitter(&app);
+    modrinth::pack_status(&ctx(&s, &inst, &emit)).await
+}
+
+#[tauri::command]
+async fn project_page(
+    app: AppHandle,
+    s: State<'_, AppState>,
+    kind: String,
+    project_id: String,
+    instance_id: String,
+) -> Result<modrinth::ProjectPage> {
+    let inst = s.store.instance(&instance_id)?;
+    let emit = emitter(&app);
+    modrinth::project_page(&ctx(&s, &inst, &emit), Kind::parse(&kind)?, &project_id).await
+}
+
+#[tauri::command]
+async fn open_link(url: String) -> Result<()> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        bail!("only web links can be opened");
+    }
+    launch::open_target(Path::new(&url))
+}
+
+fn session(s: &AppState, id: &str) -> Result<(PathBuf, Option<std::time::SystemTime>)> {
+    s.store.instance(id)?;
+    let since = s.started.lock().unwrap_or_else(|e| e.into_inner()).get(id).copied();
+    Ok((s.store.instance_dir(id), since))
+}
+
+fn report(s: &AppState, id: &str) -> Result<String> {
+    let inst = s.store.instance(id)?;
+    let (dir, since) = session(s, id)?;
+    let header = format!(
+        "XLauncher {}\nMinecraft {} {:?} {}\nMemory: {} MB\nOS: {}",
+        env!("CARGO_PKG_VERSION"),
+        inst.mc_version,
+        inst.loader,
+        inst.loader_version.as_deref().unwrap_or(""),
+        inst.ram_mb.unwrap_or(s.store.snapshot().settings.ram_mb),
+        std::env::consts::OS,
+    );
+    Ok(logs::bundle(&header, &dir, since))
+}
+
+#[tauri::command]
+async fn read_log(s: State<'_, AppState>, instance_id: String, known: u64) -> Result<Option<logs::Chunk>> {
+    let (dir, since) = session(&s, &instance_id)?;
+    Ok(logs::read(&dir, since, known))
+}
+
+#[tauri::command]
+async fn crash_info(s: State<'_, AppState>, instance_id: String) -> Result<logs::Crash> {
+    let (dir, since) = session(&s, &instance_id)?;
+    Ok(logs::crash(&dir, since))
+}
+
+#[tauri::command]
+async fn open_report(s: State<'_, AppState>, instance_id: String) -> Result<()> {
+    let path = s.store.instance_dir(&instance_id).join("crash-bundle.txt");
+    tokio::fs::write(&path, report(&s, &instance_id)?).await?;
+    launch::open_target(&path)
+}
+
+#[derive(serde::Deserialize)]
+struct Paste {
+    url: Option<String>,
+    error: Option<String>,
+}
+
+#[tauri::command]
+async fn share_report(s: State<'_, AppState>, instance_id: String) -> Result<String> {
+    let response = s
+        .http
+        .post("https://api.mclo.gs/1/log")
+        .form(&[("content", report(&s, &instance_id)?)])
+        .timeout(std::time::Duration::from_secs(20))
+        .send()
+        .await?
+        .error_for_status()?;
+    let paste: Paste = serde_json::from_slice(&response.bytes().await?)?;
+    match paste.url {
+        Some(url) => Ok(url),
+        None => bail!("mclo.gs: {}", paste.error.unwrap_or_else(|| "upload failed".into())),
+    }
+}
+
+#[tauri::command]
 async fn list_installed(s: State<'_, AppState>, kind: String, instance_id: String) -> Result<Vec<modrinth::Installed>> {
     modrinth::list_installed(&s.store.instance_dir(&instance_id), Kind::parse(&kind)?).await
 }
@@ -818,8 +921,8 @@ fn show_window(app: &AppHandle) {
 fn tray_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<tauri::Wry>> {
     let (open, quit) = match language {
         "ru" => ("Открыть", "Выйти"),
-        "en" => ("Open", "Quit"),
-        _ => ("Відкрити", "Вийти"),
+        "uk" => ("Відкрити", "Вийти"),
+        _ => ("Open", "Quit"),
     };
     let open = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit, true, None::<&str>)?;
@@ -867,6 +970,7 @@ pub fn run() {
                 total_ram_mb: total,
                 games: Mutex::new(HashMap::new()),
                 monitor: Mutex::default(),
+                started: Mutex::default(),
             });
             app.manage(discord::start());
             create_tray(app.handle(), &language)?;
@@ -904,6 +1008,13 @@ pub fn run() {
             search_projects,
             install_project,
             install_optimization,
+            optimization_status,
+            project_page,
+            open_link,
+            read_log,
+            crash_info,
+            open_report,
+            share_report,
             list_installed,
             toggle_installed,
             remove_installed,

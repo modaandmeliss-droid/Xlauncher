@@ -1,6 +1,8 @@
 export const app = $state({
   ready: false,
-  view: 'mods',
+  view: 'home',
+  homeTab: 'welcome',
+  crash: null,
   dialog: null,
   settings: null,
   accounts: [],

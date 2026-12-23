@@ -3,6 +3,7 @@
   import { t } from '../lib/i18n.svelte.js';
   import { call } from '../lib/actions.svelte.js';
   import Icon from '../lib/Icon.svelte';
+  import ProjectPage from '../lib/ProjectPage.svelte';
 
   const tabs = ['mod', 'shader', 'resourcepack', 'installed'];
   const tabLabel = { mod: 'tabMods', shader: 'tabShaders', resourcepack: 'tabPacks', installed: 'tabInstalled' };
@@ -18,16 +19,40 @@
   let failed = $state('');
   let installedFiles = $state([]);
   let busy = $state(new Set());
+  let pack = $state(null);
+  let opened = $state(null);
   let ticket = 0;
+  let next = 0;
   let debounce;
 
   const inst = $derived(current());
+  const instanceId = $derived(inst.id);
   const kind = $derived(tab === 'installed' ? installedKind : tab);
   const modded = $derived(['fabric', 'forge', 'neoforge'].includes(inst.loader));
   const noLoader = $derived(tab === 'mod' && !modded);
   const installedIds = $derived(new Set(installedFiles.map((f) => f.project_id).filter(Boolean)));
   const compact = $derived(new Intl.NumberFormat(app.settings.language, { notation: 'compact' }));
   const target = $derived(`${inst.mc_version} · ${inst.loader}`);
+  const listed = $derived.by(() => {
+    const needle = query.trim().toLowerCase();
+    return installedFiles.filter((f) => `${f.title} ${f.file}`.toLowerCase().includes(needle));
+  });
+  const scope = $derived(`${inst.id}|${inst.mc_version}|${inst.loader}|${tab}|${installedKind}`);
+  const packDone = $derived(pack !== null && !pack.missing.length);
+  const packLabel = $derived(
+    busy.has('pack') ? 'installing' : !packDone ? 'optimizePack' : pack.available ? 'optimizeDone' : 'optimizeNone',
+  );
+
+  $effect(() => {
+    scope;
+    opened = null;
+    pack = null;
+  });
+
+  async function checkPack(instanceId) {
+    const status = await call('optimization_status', { instanceId }, { quiet: true }).catch(() => null);
+    if (instanceId === inst.id) pack = status;
+  }
 
   async function loadInstalled() {
     const args = { kind, instanceId: inst.id };
@@ -38,11 +63,33 @@
     installedFiles = plain ?? [];
     const rich = await read('enrich_installed');
     if (rich && same()) installedFiles = rich;
+    if (same() && tab === 'installed' && args.kind === 'mod' && inst.loader === 'fabric') await checkPack(args.instanceId);
   }
   const outdated = $derived(new Map(installedFiles.filter((f) => f.update).map((f) => [f.project_id, f])));
   const update = (f) => install({ project_id: f.project_id, title: f.title });
 
-  async function search(append = false) {
+  function shuffled(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function refresh() {
+    if (tab === 'installed') return loadInstalled();
+    const span = Math.min(total, query ? 100 : 1000);
+    hits = [];
+    search({ from: Math.floor(Math.random() * Math.max(1, span - 19)), mix: true });
+  }
+
+  function show(kindOfTab) {
+    tab = kindOfTab;
+    query = '';
+  }
+
+  async function search({ append = false, from = 0, mix = false } = {}) {
     const mine = ++ticket;
     if (tab === 'installed' || noLoader) {
       hits = [];
@@ -53,14 +100,19 @@
     }
     loading = true;
     failed = '';
+    const offset = append ? next : from;
     try {
       const res = await call(
         'search_projects',
-        { kind, query, sort: 'relevance', offset: append ? hits.length : 0, instanceId: inst.id },
+        { kind, query, sort: 'relevance', offset, instanceId: inst.id },
         { quiet: true },
       );
       if (mine !== ticket) return;
-      hits = append ? [...hits, ...res.hits] : res.hits;
+      next = offset + res.hits.length;
+      const page = mix ? shuffled(res.hits) : res.hits;
+      const seen = new Set(append ? hits.map((h) => h.project_id) : []);
+      const fresh = page.filter((h) => !seen.has(h.project_id));
+      hits = append ? [...hits, ...fresh] : fresh;
       total = res.total_hits;
     } catch (e) {
       if (mine !== ticket) return;
@@ -89,8 +141,7 @@
 
   $effect(() => {
     kind;
-    tab;
-    query;
+    const text = tab === 'installed' ? '' : query;
     inst.id;
     inst.mc_version;
     inst.loader;
@@ -98,13 +149,13 @@
     debounce = setTimeout(() => {
       loadInstalled();
       search();
-    }, query ? 300 : 0);
+    }, text ? 300 : 0);
     return () => clearTimeout(debounce);
   });
 
   function onscroll(e) {
     const el = e.currentTarget;
-    if (!loading && hits.length < total && el.scrollTop + el.clientHeight > el.scrollHeight - 240) search(true);
+    if (!loading && next < total && el.scrollTop + el.clientHeight > el.scrollHeight - 240) search({ append: true });
   }
 
   async function withBusy(key, work) {
@@ -143,17 +194,36 @@
     });
 </script>
 
+{#snippet installControl(h)}
+  {#if outdated.has(h.project_id)}
+    <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>{t('update')}</button>
+  {:else if installedIds.has(h.project_id)}
+    <span class="done"><Icon name="check" size={18} />{t('alreadyInstalled')}</span>
+  {:else}
+    <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>
+      <Icon name="download" size={18} />{busy.has(h.project_id) ? t('installing') : t('install')}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet name(id, title)}
+  <button class="name" title={t('openPage')} onclick={() => (opened = id)}>{title}</button>
+{/snippet}
+
 <section class="pane">
-  {#if tab !== 'installed'}
+  <div class="bar">
     <label class="search">
       <Icon name="search" size={20} />
-      <input bind:value={query} placeholder={t(placeholder[tab])} spellcheck="false" />
+      <input bind:value={query} placeholder={t(tab === 'installed' ? 'searchInstalled' : placeholder[tab])} spellcheck="false" />
     </label>
-  {/if}
+    <button class="ghost refresh" title={t('refresh')} aria-label={t('refresh')} disabled={loading || noLoader} onclick={refresh}>
+      <Icon name="refresh" size={20} />
+    </button>
+  </div>
 
   <div class="tabs" role="tablist">
     {#each tabs as k}
-      <button role="tab" aria-selected={tab === k} class:on={tab === k} onclick={() => (tab = k)}>
+      <button role="tab" aria-selected={tab === k} class:on={tab === k} onclick={() => show(k)}>
         {#if k === 'mod'}<Icon name="puzzle" size={18} />{/if}{t(tabLabel[k])}
       </button>
     {/each}
@@ -164,7 +234,7 @@
     <div class="tools">
       <div class="chips">
         {#each ['mod', 'shader', 'resourcepack'] as k}
-          <button class:on={installedKind === k} onclick={() => (installedKind = k)}>{t(tabLabel[k])}</button>
+          <button class:on={installedKind === k} onclick={() => ((installedKind = k), (query = ''))}>{t(tabLabel[k])}</button>
         {/each}
       </div>
       <button class="ghost" onclick={addFile}><Icon name="plus" size={18} />{t('addFile')}</button>
@@ -172,16 +242,16 @@
         <Icon name="folder" size={18} />{t('openFolder')}
       </button>
       {#if kind === 'mod' && inst.loader === 'fabric'}
-        <button class="ghost" disabled={busy.has('pack')} onclick={optimize}>
-          <Icon name="bolt" size={18} />{busy.has('pack') ? t('installing') : t('optimizePack')}
+        <button class="ghost pack" disabled={busy.has('pack') || packDone} onclick={optimize}>
+          <Icon name={packDone ? 'check' : 'bolt'} size={18} />{t(packLabel)}
         </button>
       {/if}
     </div>
     <ul class="list">
-      {#each installedFiles as f (f.file)}
+      {#each listed as f (f.file)}
         <li class:off={!f.enabled}>
           {#if f.icon}<img src={f.icon} alt="" />{:else}<span class="tile">{f.title[0]?.toUpperCase()}</span>{/if}
-          <div class="text"><b>{f.title}</b><small>{f.file.replace(/\.disabled$/, '')}</small></div>
+          <div class="text">{#if f.project_id}{@render name(f.project_id, f.title)}{:else}<b>{f.title}</b>{/if}<small>{f.file.replace(/\.disabled$/, '')}</small></div>
           {#if f.update}
             <button class="install" disabled={busy.has(f.project_id)} onclick={() => update(f)}>{t('update')}</button>
           {/if}
@@ -191,7 +261,7 @@
           <button class="icon" title={t('remove')} onclick={() => remove(f)}><Icon name="trash" size={18} /></button>
         </li>
       {/each}
-      {#if !installedFiles.length}<li class="empty">{t('emptyInstalled')}</li>{/if}
+      {#if !listed.length}<li class="empty">{t(installedFiles.length ? 'noMatch' : 'emptyInstalled')}</li>{/if}
     </ul>
   {:else if noLoader}
     <p class="empty">{t('needFabric')}</p>
@@ -201,34 +271,32 @@
         <li>
           {#if h.icon_url}<img src={h.icon_url} alt="" loading="lazy" />{:else}<span class="tile">{h.title[0]}</span>{/if}
           <div class="text">
-            <b>{h.title}</b>
+            {@render name(h.project_id, h.title)}
             <p>{h.description}</p>
             <small>{h.author} · {t('downloads', { n: compact.format(h.downloads) })}</small>
           </div>
-          {#if outdated.has(h.project_id)}
-            <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>{t('update')}</button>
-          {:else if installedIds.has(h.project_id)}
-            <span class="done"><Icon name="check" size={18} />{t('alreadyInstalled')}</span>
-          {:else}
-            <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>
-              <Icon name="download" size={18} />{busy.has(h.project_id) ? t('installing') : t('install')}
-            </button>
-          {/if}
+          {@render installControl(h)}
         </li>
       {/each}
       {#if loading}<li class="empty">{t('loading')}</li>{/if}
       {#if failed && !loading}
-        <li class="empty fail"><span>{t('loadFailed')}</span><small>{failed}</small><button class="ghost" onclick={() => search(hits.length > 0)}>{t('retry')}</button></li>
+        <li class="empty fail"><span>{t('loadFailed')}</span><small>{failed}</small><button class="ghost" onclick={() => search({ append: hits.length > 0 })}>{t('retry')}</button></li>
       {:else if !hits.length && !loading}
         <li class="empty">{t('nothingFound', { version: inst.mc_version })}</li>
       {/if}
     </ul>
   {/if}
+
+  {#if opened}
+    <ProjectPage projectId={opened} {kind} instanceId={instanceId} action={installControl} onclose={() => (opened = null)} />
+  {/if}
 </section>
 
 <style>
-  .pane { height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 14px 20px 0; gap: 12px; }
-  .search { display: flex; align-items: center; gap: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-md); padding: 0 16px; color: var(--mute); }
+  .pane { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; padding: 14px 20px 0; gap: 12px; }
+  .bar { display: flex; gap: 10px; }
+  .refresh { display: grid; place-items: center; width: 50px; flex: none; }
+  .search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--raise); border: 1px solid var(--line); border-radius: var(--r-md); padding: 0 16px; color: var(--mute); }
   .search:focus-within { border-color: rgba(255, 255, 255, 0.35); }
   .search input { flex: 1; border: 0; background: none; padding: 14px 0; color: var(--text); font-size: 15px; }
 
@@ -251,7 +319,10 @@
   img, .tile { width: 48px; height: 48px; border-radius: 10px; flex: none; object-fit: cover; background: var(--raise); }
   .tile { display: grid; place-items: center; font-weight: 800; font-size: 19px; color: var(--mute); }
   .text { flex: 1; min-width: 0; display: grid; gap: 1px; }
-  .text b { font-size: 15px; }
+  .text b, .name { font-size: 15px; font-weight: 700; }
+  .name { justify-self: start; max-width: 100%; padding: 0; text-align: left; }
+  .name:hover { color: var(--brand); text-decoration: underline; }
+  .pack:disabled { background: var(--raise); color: var(--mute); }
   .text p { color: var(--mute); display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .text small { color: var(--faint); }
   .install { display: flex; align-items: center; gap: 8px; background: var(--raise); border: 1px solid var(--line); font-weight: 600; padding: 9px 16px; border-radius: var(--r-sm); min-width: 130px; justify-content: center; }

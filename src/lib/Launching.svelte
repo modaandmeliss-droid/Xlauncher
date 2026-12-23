@@ -1,20 +1,15 @@
 <script>
-  import { t } from './i18n.svelte.js';
   import { app } from './state.svelte.js';
-  import { phaseOf, percent, stageText } from './stage.svelte.js';
+  import { phaseOf, percent } from './stage.svelte.js';
   import logo from '../assets/logo3d.png';
 
-  const launching = $derived(phaseOf() === 'preparing' || phaseOf() === 'loading');
-  const label = $derived(phaseOf() === 'loading' ? t('stageLaunch') : stageText());
+  const launching = $derived(phaseOf() === 'preparing');
   const fill = $derived(app.progress.stage === 'download' ? percent() : 0);
 </script>
 
 {#if launching}
   <section class="splash" aria-live="polite">
-    <div class="pill">
-      <span>{label}</span>
-      <i style:width="{fill}%"></i>
-    </div>
+    <i class="bar" style:width="{fill}%"></i>
     <img src={logo} alt="XLauncher" width="300" height="300" />
   </section>
 {/if}
@@ -33,28 +28,7 @@
       #1a1c23 100%
     );
   }
-  .pill {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(420px, 62%);
-    padding: 9px 18px 11px;
-    background: rgba(10, 10, 14, 0.72);
-    border-radius: 0 0 14px 14px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 13px;
-    overflow: hidden;
-  }
-  .pill i {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    height: 3px;
-    background: var(--brand);
-    transition: width 0.25s linear;
-  }
+  .bar { position: absolute; left: 0; top: 0; height: 3px; background: var(--brand); transition: width 0.25s linear; }
   img {
     width: min(300px, 46%);
     height: auto;

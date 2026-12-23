@@ -3,7 +3,7 @@ name = "xlauncher"
 version = "0.1.0"
 description = "XLauncher: a fast Minecraft launcher"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.89"
 
 [lib]
 name = "xlauncher_lib"
@@ -29,7 +29,7 @@ png = "0.17"
 rand = "0.8"
 md-5 = "0.10"
 thiserror = "2"
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 sysinfo = { version = "0.33", default-features = false, features = ["system"] }
 
 [target.'cfg(windows)'.dependencies]

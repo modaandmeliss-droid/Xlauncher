@@ -5,6 +5,7 @@ use std::{
 };
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+use futures_util::future::try_join_all;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use tokio::{fs, sync::Mutex};
@@ -132,7 +133,9 @@ async fn read_meta(inst_dir: &Path) -> Meta {
 }
 
 async fn write_meta(inst_dir: &Path, meta: &Meta) -> Result<()> {
-    fs::write(inst_dir.join("x-installed.json"), serde_json::to_vec_pretty(meta)?).await?;
+    let tmp = inst_dir.join("x-installed.json.tmp");
+    fs::write(&tmp, serde_json::to_vec_pretty(meta)?).await?;
+    fs::rename(&tmp, inst_dir.join("x-installed.json")).await?;
     Ok(())
 }
 
@@ -173,12 +176,16 @@ pub struct Ctx<'a> {
     pub emit: &'a Emitter,
 }
 
-async fn pick_version(ctx: &Ctx<'_>, kind: Kind, project: &str) -> Result<Version> {
+async fn compatible<T: DeserializeOwned>(ctx: &Ctx<'_>, kind: Kind, project: &str) -> Result<Vec<T>> {
     let mut q = vec![("game_versions", format!("[\"{}\"]", ctx.mc))];
     if kind == Kind::Mod {
         q.push(("loaders", format!("[\"{}\"]", ctx.loader)));
     }
-    let mut versions: Vec<Version> = api(ctx.c, &format!("/project/{project}/version"), &q).await?;
+    api(ctx.c, &format!("/project/{project}/version"), &q).await
+}
+
+async fn pick_version(ctx: &Ctx<'_>, kind: Kind, project: &str) -> Result<Version> {
+    let mut versions: Vec<Version> = compatible(ctx, kind, project).await?;
     if versions.is_empty() {
         bail!("{project} has no build for Minecraft {}", ctx.mc);
     }
@@ -252,17 +259,97 @@ pub async fn install(ctx: &Ctx<'_>, kind: Kind, project: &str, title: Option<&st
     Ok(installed)
 }
 
+#[derive(Serialize)]
+pub struct PackStatus {
+    pub available: usize,
+    pub missing: Vec<&'static str>,
+    pub unavailable: Vec<&'static str>,
+}
+
+pub async fn pack_status(ctx: &Ctx<'_>) -> Result<PackStatus> {
+    let query = [("ids", serde_json::to_string(&OPTIMIZATION_PACK)?)];
+    let projects: Vec<Project> = api(ctx.c, "/projects", &query).await?;
+    let installed: HashSet<String> =
+        list_installed(&ctx.dir, Kind::Mod).await?.into_iter().filter_map(|m| m.project_id).collect();
+    let absent = OPTIMIZATION_PACK
+        .into_iter()
+        .filter(|slug| !projects.iter().any(|p| p.slug == *slug && installed.contains(&p.id)));
+    let checked = try_join_all(absent.map(|slug| async move {
+        let builds: Vec<serde::de::IgnoredAny> = compatible(ctx, Kind::Mod, slug).await?;
+        Result::Ok((slug, !builds.is_empty()))
+    }))
+    .await?;
+    let (missing, unavailable): (Vec<_>, Vec<_>) = checked.into_iter().partition(|(_, built)| *built);
+    Ok(PackStatus {
+        available: OPTIMIZATION_PACK.len() - unavailable.len(),
+        missing: missing.into_iter().map(|(slug, _)| slug).collect(),
+        unavailable: unavailable.into_iter().map(|(slug, _)| slug).collect(),
+    })
+}
+
 pub async fn install_pack(ctx: &Ctx<'_>) -> Result<Vec<String>> {
-    let mut skipped = Vec::new();
-    for slug in OPTIMIZATION_PACK {
+    let status = pack_status(ctx).await?;
+    let mut skipped: Vec<String> =
+        status.unavailable.iter().map(|slug| format!("{slug}: has no build for Minecraft {}", ctx.mc)).collect();
+    let mut failed = 0;
+    for slug in &status.missing {
         if let Err(e) = install(ctx, Kind::Mod, slug, Some(slug)).await {
+            failed += 1;
             skipped.push(format!("{slug}: {e}"));
         }
     }
-    if skipped.len() == OPTIMIZATION_PACK.len() {
+    if failed > 0 && failed == status.missing.len() {
         bail!("could not install the optimization pack: {}", skipped.join("; "));
     }
     Ok(skipped)
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Shot {
+    url: String,
+    title: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Details {
+    id: String,
+    slug: String,
+    title: String,
+    description: String,
+    body: String,
+    icon_url: Option<String>,
+    downloads: u64,
+    followers: u64,
+    categories: Vec<String>,
+    gallery: Vec<Shot>,
+    source_url: Option<String>,
+    issues_url: Option<String>,
+    wiki_url: Option<String>,
+    discord_url: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Release {
+    id: String,
+    version_number: String,
+    version_type: String,
+    date_published: String,
+    downloads: u64,
+}
+
+#[derive(Serialize)]
+pub struct ProjectPage {
+    project: Details,
+    versions: Vec<Release>,
+}
+
+pub async fn project_page(ctx: &Ctx<'_>, kind: Kind, id: &str) -> Result<ProjectPage> {
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+        bail!("bad project id");
+    }
+    let path = format!("/project/{id}");
+    let (project, versions) = tokio::try_join!(api(ctx.c, &path, &[]), compatible(ctx, kind, id))?;
+    Ok(ProjectPage { project, versions })
 }
 
 #[derive(Serialize)]
@@ -318,6 +405,7 @@ struct Cache {
 #[derive(Deserialize)]
 struct Project {
     id: String,
+    slug: String,
     title: String,
     icon_url: Option<String>,
 }
@@ -435,6 +523,9 @@ pub async fn toggle(inst_dir: &Path, kind: Kind, file: &str) -> Result<()> {
         Some(base) => dir.join(base),
         None => dir.join(format!("{file}.disabled")),
     };
+    if fs::try_exists(&to).await? {
+        bail!("a file with this name already exists");
+    }
     fs::rename(from, to).await?;
     Ok(())
 }

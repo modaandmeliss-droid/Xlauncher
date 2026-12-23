@@ -3,9 +3,9 @@
   let open = $state(false);
 
   const languages = [
+    ['en', 'English'],
     ['uk', 'Українська'],
     ['ru', 'Русский'],
-    ['en', 'English'],
   ];
   const name = $derived(languages.find(([code]) => code === value)?.[1] ?? value);
 

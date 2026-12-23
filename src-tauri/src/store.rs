@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
@@ -110,7 +111,7 @@ impl Default for Settings {
             optimized_jvm: true,
             extra_jvm_args: String::new(),
             java_path: String::new(),
-            language: "uk".into(),
+            language: "en".into(),
             auto_optimize: true,
             separate_folders: true,
             accent: DEFAULT_ACCENT.into(),
@@ -147,6 +148,13 @@ pub fn offline_uuid(name: &str) -> String {
 
 pub fn valid_nick(name: &str) -> bool {
     (3..=16).contains(&name.len()) && name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+pub fn valid_version(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && !value.contains("..")
+        && value.bytes().all(|c| c.is_ascii_alphanumeric() || b" ._+-".contains(&c))
 }
 
 pub fn valid_icon(icon: &str) -> bool {
@@ -265,7 +273,10 @@ impl Store {
         let mut data = self.lock();
         let out = f(&mut data)?;
         let tmp = self.root.join("state.json.tmp");
-        fs::write(&tmp, serde_json::to_vec_pretty(&*data)?)?;
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(&serde_json::to_vec_pretty(&*data)?)?;
+        file.sync_all()?;
+        drop(file);
         fs::rename(&tmp, self.root.join("state.json"))?;
         Ok(out)
     }
@@ -283,6 +294,15 @@ mod tests {
             assert!(store.instance_dir(bad).ends_with(".unknown"), "{bad}");
         }
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn versions_cannot_carry_paths() {
+        assert!(valid_version("1.21.11"));
+        assert!(valid_version("1.21.11-61.0.2"));
+        assert!(!valid_version("../../x"));
+        assert!(!valid_version("1.21\\x"));
+        assert!(!valid_version(""));
     }
 
     #[test]

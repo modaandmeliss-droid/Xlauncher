@@ -1,6 +1,7 @@
 <script>
   import { t } from '../lib/i18n.svelte.js';
   import { monitor } from '../lib/monitor.svelte.js';
+  import Graph from '../lib/Graph.svelte';
   import ram from '../assets/res-ram.png';
   import cpu from '../assets/res-cpu.png';
   import gpu from '../assets/res-gpu.png';
@@ -14,11 +15,8 @@
   let mode = $state('icons');
 
   const show = (usage, key) => (usage?.[key] == null ? '—' : `${Math.round(usage[key])}%`);
-  const line = (who, key) =>
-    monitor.history
-      .map((s, i) => (s[who]?.[key] == null ? null : `${(i * 300) / 59},${60 - s[who][key] * 0.6}`))
-      .filter(Boolean)
-      .join(' ');
+  const lines = (key) =>
+    ['game', 'launcher'].map((name) => ({ name, values: monitor.history.map((s) => s[name]?.[key] ?? null) }));
 </script>
 
 <section class="page">
@@ -36,10 +34,7 @@
         <img src={p.icon} alt={p.label} width="40" height="40" />
         <b>{p.label}</b>
         {#if mode === 'graph'}
-          <svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
-            <polyline class="game" points={line('game', p.key)} />
-            <polyline class="own" points={line('launcher', p.key)} />
-          </svg>
+          <Graph lines={lines(p.key)} />
         {/if}
         <span class="game">{show(monitor.now?.game, p.key)}</span>
         <span class="own">{show(monitor.now?.launcher, p.key)}</span>
@@ -57,12 +52,10 @@
   h1 { font-size: 28px; font-weight: 800; }
   .row { display: flex; gap: 10px; align-items: center; }
   .legend { display: flex; gap: 18px; }
-  .game { color: #eab308; stroke: #eab308; }
-  .own { color: #3b82f6; stroke: #3b82f6; }
+  .game { color: #eab308; }
+  .own { color: #4c8dff; }
   .icons { display: flex; gap: 12px; flex-wrap: wrap; }
   .graph { display: grid; gap: 12px; }
   .card { display: grid; justify-items: center; gap: 4px; min-width: 130px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); }
   .card span { font-size: 20px; font-weight: 800; }
-  svg { width: 100%; height: 90px; }
-  polyline { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
 </style>

@@ -55,7 +55,12 @@ export async function init() {
   await listen('game-exit', (e) => {
     const { instance, code } = e.payload;
     if (stopping.delete(instance)) return;
-    if (code !== 0 && code !== null) toast(t('crashed', { code }), 'error');
+    if (code === 0 || code === null) return;
+    app.crash = { instance, code };
+    app.selected_instance = instance;
+    app.view = 'home';
+    app.homeTab = 'crash';
+    invoke('select_instance', { id: instance }).catch(() => {});
   });
 
   if (!app.selected_account) app.dialog = { type: 'profile' };
@@ -71,6 +76,7 @@ export async function play() {
     return;
   }
   app.progress = { stage: 'resolve', done: 0, total: 0 };
+  if (app.crash?.instance === inst.id) app.crash = null;
   try {
     await invoke('launch', { instanceId: inst.id });
   } catch (e) {

@@ -2,7 +2,10 @@ import { app } from './state.svelte.js';
 
 const dict = {
   uk: {
-    play: 'ГРАТИ', download: 'ЗАВАНТАЖИТИ', stop: 'СТОП', running: 'Гра запущена',
+    refresh: 'Оновити список', searchInstalled: 'Пошук серед встановлених', noMatch: 'Нічого не знайдено',
+    home: 'Головна', tabWelcome: 'Привітання', tabLog: 'Лог лаунчера', tabCrash: 'Краш-репорт', logEmpty: 'Лог з’явиться після запуску гри', crashTitle: 'Гра вилетіла (код {code})', collectReport: 'Зібрати краш-репорт', getLink: 'Отримати посилання', linkCopied: 'Посилання скопійовано', shareHint: 'Звіт буде завантажено на mclo.gs, його побачить кожен, хто має посилання', cause_memory: 'Грі не вистачило оперативної пам’яті. Перевірте виділений обсяг у налаштуваннях.', cause_java: 'Не та версія Java або невідомий аргумент Java.', cause_duplicate: 'Один мод встановлено двічі. Приберіть зайву копію.', cause_missing: 'Моду бракує залежності або він несумісний з іншими.', cause_mixin: 'Мод не зміг вбудуватися в гру. Оновіть або вимкніть його.', cause_graphics: 'Не вдалося запустити графіку. Оновіть драйвер відеокарти.', cause_driver: 'Java впала всередині нативного коду, часто через драйвер або оверлей.', cause_incompatible: 'Якийсь мод зроблений під іншу версію гри чи бібліотеки.', cause_unknown: 'Причину визначити не вдалося. Перегляньте виділені рядки нижче.',
+    openPage: 'Відкрити сторінку', tabDescription: 'Опис', tabGallery: 'Галерея', tabVersions: 'Версії', followers: '{n} підписників', source: 'Код', issues: 'Помилки', wiki: 'Вікі', discord: 'Discord', noGallery: 'Зображень немає', noVersions: 'Немає версій під цю інсталяцію', optimizeNone: 'Немає модів оптимізації під цю версію',
+    play: 'ГРАТИ', download: 'ЗАВАНТАЖИТИ', stop: 'ЗУПИНИТИ', running: 'Гра запущена',
     stageResolve: 'Підготовка', stageDownload: 'Завантаження {pct}%', stageMods: 'Встановлення модів', stageLaunch: 'Запуск',
     launcherSettings: 'Налаштування лаунчера', instanceManager: 'Менеджер інсталяцій',
     newInstance: 'Нова інсталяція', editInstance: 'Налаштування інсталяції', create: 'Створити', save: 'Зберегти', cancel: 'Скасувати',
@@ -14,7 +17,7 @@ const dict = {
     nickRule: '3–16 символів: латиниця, цифри, _', needAccount: 'Спочатку вкажи нік у профілі', skinSaved: 'Скін збережено',
     settingsTitle: 'Налаштування', memory: 'Оперативна пам’ять', memoryHint: 'Для гри вистачає 4–6 ГБ. Більше не означає швидше.', gb: 'ГБ',
     tunedJvm: 'Оптимізовані прапорці Java', tunedJvmHint: 'Налаштований збирач сміття G1: менше мікрофризів.',
-    autoOptimize: 'Ставити моди оптимізації в нові інсталяції', autoOptimizeHint: 'Sodium, Lithium, FerriteCore та інші під час першого запуску.',
+    autoOptimize: 'Ставити моди оптимізації в нові інсталяції', autoOptimizeHint: 'Лише Fabric: Sodium, Lithium, FerriteCore та інші під час першого запуску.',
     extraJvm: 'Власні аргументи Java', javaPath: 'Шлях до Java', javaPathHint: 'Порожньо: лаунчер сам завантажить потрібну Java.',
     language: 'Мова', launcherFolder: 'Папка лаунчера',
     tabMods: 'Моди', tabShaders: 'Шейдери', tabPacks: 'Ресурспаки', tabInstalled: 'Встановлені',
@@ -38,7 +41,10 @@ const dict = {
     minimize: 'Згорнути', maximize: 'Розгорнути', close: 'Закрити',
   },
   ru: {
-    play: 'ИГРАТЬ', download: 'СКАЧАТЬ', stop: 'СТОП', running: 'Игра запущена',
+    refresh: 'Обновить список', searchInstalled: 'Поиск среди установленных', noMatch: 'Ничего не найдено',
+    home: 'Главная', tabWelcome: 'Приветствие', tabLog: 'Лог лаунчера', tabCrash: 'Краш-репорт', logEmpty: 'Лог появится после запуска игры', crashTitle: 'Игра вылетела (код {code})', collectReport: 'Собрать краш-репорт', getLink: 'Получить ссылку', linkCopied: 'Ссылка скопирована', shareHint: 'Отчёт будет загружен на mclo.gs, его увидит каждый, у кого есть ссылка', cause_memory: 'Игре не хватило оперативной памяти. Проверьте выделенный объём в настройках.', cause_java: 'Не та версия Java или неизвестный аргумент Java.', cause_duplicate: 'Один мод установлен дважды. Удалите лишнюю копию.', cause_missing: 'Моду не хватает зависимости или он несовместим с другими.', cause_mixin: 'Мод не смог встроиться в игру. Обновите или отключите его.', cause_graphics: 'Не удалось запустить графику. Обновите драйвер видеокарты.', cause_driver: 'Java упала внутри нативного кода, часто из-за драйвера или оверлея.', cause_incompatible: 'Какой-то мод сделан под другую версию игры или библиотеки.', cause_unknown: 'Причину определить не удалось. Посмотрите выделенные строки ниже.',
+    openPage: 'Открыть страницу', tabDescription: 'Описание', tabGallery: 'Галерея', tabVersions: 'Версии', followers: '{n} подписчиков', source: 'Код', issues: 'Ошибки', wiki: 'Вики', discord: 'Discord', noGallery: 'Изображений нет', noVersions: 'Нет версий под эту инсталляцию', optimizeNone: 'Нет модов оптимизации под эту версию',
+    play: 'ИГРАТЬ', download: 'СКАЧАТЬ', stop: 'ОСТАНОВИТЬ', running: 'Игра запущена',
     stageResolve: 'Подготовка', stageDownload: 'Загрузка {pct}%', stageMods: 'Установка модов', stageLaunch: 'Запуск',
     launcherSettings: 'Настройки лаунчера', instanceManager: 'Менеджер инсталляций',
     newInstance: 'Новая инсталляция', editInstance: 'Настройки инсталляции', create: 'Создать', save: 'Сохранить', cancel: 'Отмена',
@@ -50,7 +56,7 @@ const dict = {
     nickRule: '3–16 символов: латиница, цифры, _', needAccount: 'Сначала укажи ник в профиле', skinSaved: 'Скин сохранён',
     settingsTitle: 'Настройки', memory: 'Оперативная память', memoryHint: 'Для игры хватает 4–6 ГБ. Больше не значит быстрее.', gb: 'ГБ',
     tunedJvm: 'Оптимизированные флаги Java', tunedJvmHint: 'Настроенный сборщик мусора G1: меньше микрофризов.',
-    autoOptimize: 'Ставить моды оптимизации в новые инсталляции', autoOptimizeHint: 'Sodium, Lithium, FerriteCore и другие при первом запуске.',
+    autoOptimize: 'Ставить моды оптимизации в новые инсталляции', autoOptimizeHint: 'Только Fabric: Sodium, Lithium, FerriteCore и другие при первом запуске.',
     extraJvm: 'Свои аргументы Java', javaPath: 'Путь к Java', javaPathHint: 'Пусто: лаунчер скачает нужную Java сам.',
     language: 'Язык', launcherFolder: 'Папка лаунчера',
     tabMods: 'Моды', tabShaders: 'Шейдеры', tabPacks: 'Ресурспаки', tabInstalled: 'Установленные',
@@ -74,6 +80,9 @@ const dict = {
     minimize: 'Свернуть', maximize: 'Развернуть', close: 'Закрыть',
   },
   en: {
+    refresh: 'Refresh list', searchInstalled: 'Search installed', noMatch: 'Nothing found',
+    home: 'Home', tabWelcome: 'Welcome', tabLog: 'Launcher log', tabCrash: 'Crash report', logEmpty: 'The log appears after the game starts', crashTitle: 'The game crashed (code {code})', collectReport: 'Collect crash report', getLink: 'Get link to report', linkCopied: 'Link copied', shareHint: 'The report is uploaded to mclo.gs and anyone with the link can read it', cause_memory: 'The game ran out of memory. Check the allocated amount in settings.', cause_java: 'Wrong Java version or an unknown Java argument.', cause_duplicate: 'A mod is installed twice. Remove the extra copy.', cause_missing: 'A mod is missing a dependency or conflicts with another.', cause_mixin: 'A mod could not patch the game. Update or disable it.', cause_graphics: 'Graphics could not start. Update the video driver.', cause_driver: 'Java crashed in native code, often because of a driver or an overlay.', cause_incompatible: 'A mod was built for another game or library version.', cause_unknown: 'The cause could not be determined. See the highlighted lines below.',
+    openPage: 'Open page', tabDescription: 'Description', tabGallery: 'Gallery', tabVersions: 'Versions', followers: '{n} followers', source: 'Source', issues: 'Issues', wiki: 'Wiki', discord: 'Discord', noGallery: 'No images', noVersions: 'No versions for this instance', optimizeNone: 'No optimization mods for this version',
     play: 'PLAY', download: 'DOWNLOAD', stop: 'STOP', running: 'Game is running',
     stageResolve: 'Preparing', stageDownload: 'Downloading {pct}%', stageMods: 'Installing mods', stageLaunch: 'Launching',
     launcherSettings: 'Launcher settings', instanceManager: 'Instance manager',
@@ -86,7 +95,7 @@ const dict = {
     nickRule: '3–16 characters: letters, digits, _', needAccount: 'Set a nickname in the profile first', skinSaved: 'Skin saved',
     settingsTitle: 'Settings', memory: 'Memory', memoryHint: '4–6 GB is plenty. More is not faster.', gb: 'GB',
     tunedJvm: 'Optimized Java flags', tunedJvmHint: 'Tuned G1 garbage collector for fewer micro-stutters.',
-    autoOptimize: 'Install optimization mods into new instances', autoOptimizeHint: 'Sodium, Lithium, FerriteCore and others on first launch.',
+    autoOptimize: 'Install optimization mods into new instances', autoOptimizeHint: 'Fabric only: Sodium, Lithium, FerriteCore and others on first launch.',
     extraJvm: 'Custom Java arguments', javaPath: 'Java path', javaPathHint: 'Empty: the launcher downloads the right Java itself.',
     language: 'Language', launcherFolder: 'Launcher folder',
     tabMods: 'Mods', tabShaders: 'Shaders', tabPacks: 'Resource packs', tabInstalled: 'Installed',
@@ -113,7 +122,7 @@ const dict = {
 
 export function t(key, vars) {
   const lang = app.settings?.language;
-  let s = dict[lang]?.[key] ?? dict.uk[key] ?? key;
+  let s = dict[lang]?.[key] ?? dict.en[key] ?? key;
   if (vars) for (const k in vars) s = s.replaceAll(`{${k}}`, String(vars[k]));
   return s;
 }

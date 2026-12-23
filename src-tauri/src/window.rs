@@ -50,19 +50,16 @@ unsafe fn cover_screen(hwnd: HWND, size: (u32, u32)) {
     SetWindowPos(hwnd, HWND_TOP, area.left, area.top, width, height + 1, SWP_FRAMECHANGED);
 }
 
-pub fn watch(pid: u32, size: Option<(u32, u32)>, ready: impl FnOnce() + Send + 'static) {
+pub fn watch(pid: u32, size: (u32, u32)) {
     thread::spawn(move || {
         for _ in 0..1200 {
             thread::sleep(Duration::from_millis(250));
             if let Some(hwnd) = game_window(pid) {
                 thread::sleep(Duration::from_millis(500));
-                if let Some(size) = size {
-                    unsafe { cover_screen(hwnd, size) };
-                }
+                unsafe { cover_screen(hwnd, size) };
                 break;
             }
         }
-        ready();
     });
 }
 

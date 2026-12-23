@@ -174,8 +174,9 @@ pub async fn download_one(c: &reqwest::Client, job: &Job, t: &Tracker) -> Result
     if let Some(dir) = job.path.parent() {
         fs::create_dir_all(dir).await?;
     }
+    static PARTS: AtomicU64 = AtomicU64::new(0);
     let mut part_name = job.path.file_name().unwrap_or_default().to_os_string();
-    part_name.push(".part");
+    part_name.push(format!(".{}.part", PARTS.fetch_add(1, Ordering::Relaxed)));
     let part = job.path.with_file_name(part_name);
 
     let mut attempt = 0;

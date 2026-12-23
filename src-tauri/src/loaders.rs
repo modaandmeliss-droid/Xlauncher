@@ -112,7 +112,11 @@ pub async fn profile(
     }
     let installer = store.dir("cache").join(format!("{name}-{version}-installer.jar"));
     let url = format!("{base}/{version}/{name}-{version}-installer.jar");
-    let job = Job { url, path: installer.clone(), sha1: None, size: 0, executable: false };
+    let checksum = net::get_bytes(c, &format!("{url}.sha1")).await?;
+    let Some(sha1) = String::from_utf8_lossy(&checksum).split_whitespace().next().map(str::to_string) else {
+        bail!("no checksum for the {name} installer");
+    };
+    let job = Job { url, path: installer.clone(), sha1: Some(sha1), size: 0, executable: false };
     net::download_one(c, &job, &Tracker::new("download", 0, emit)).await?;
     let Some(raw) = entry(&installer, "version.json")? else {
         bail!("this {name} version is too old to be installed automatically");
