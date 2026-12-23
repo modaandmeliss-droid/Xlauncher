@@ -11,6 +11,7 @@
   import Debug from './lib/Debug.svelte';
   import Wardrobe from './lib/Wardrobe.svelte';
   import Launching from './lib/Launching.svelte';
+  import Snow from './lib/Snow.svelte';
   import Home from './views/Home.svelte';
   import Mods from './views/Mods.svelte';
   import Settings from './views/Settings.svelte';
@@ -44,6 +45,7 @@
       </main>
     </div>
   </div>
+  <Snow />
 
   {#if app.dialog?.type === 'profile'}
     <ProfileDialog onclose={close} />
