@@ -23,7 +23,7 @@ Function XLauncherAutoUpdate
   ${EndIf}
 
   ; The default Tauri NSIS install mode is currentUser.
-  ReadRegStr $R0 HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\XLauncher" "UninstallString"
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\XLauncher" "UninstallString"
   ${If} $R0 != ""
     Exec '"$EXEPATH" /P /UPDATE /R'
     Quit
