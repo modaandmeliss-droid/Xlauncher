@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 70" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="o"><stop stop-color="#c2622b"/><stop offset="1" stop-color="#c2622b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="v"><stop stop-color="#6d4fc4"/><stop offset="1" stop-color="#6d4fc4" stop-opacity="0"/></radialGradient>
+    <radialGradient id="b"><stop stop-color="#3f6fa8"/><stop offset="1" stop-color="#3f6fa8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g"><stop stop-color="#4f8a55"/><stop offset="1" stop-color="#4f8a55" stop-opacity="0"/></radialGradient>
+    <radialGradient id="w"><stop stop-color="#c9d2e0" stop-opacity="0.7"/><stop offset="1" stop-color="#c9d2e0" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="110" height="70" fill="#1b1f26"/>
+  <circle cx="12" cy="56" r="32" fill="url(#o)"/>
+  <circle cx="30" cy="10" r="28" fill="url(#b)"/>
+  <circle cx="62" cy="62" r="30" fill="url(#g)"/>
+  <circle cx="96" cy="18" r="38" fill="url(#v)"/>
+  <circle cx="58" cy="26" r="17" fill="url(#w)"/>
+  <circle cx="104" cy="64" r="22" fill="url(#o)"/>
+  <circle cx="8" cy="24" r="12" fill="url(#w)"/>
+</svg>
