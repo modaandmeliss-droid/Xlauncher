@@ -7,6 +7,7 @@
   import wheel from '../assets/color-wheel.png';
   import LanguagePicker from '../lib/LanguagePicker.svelte';
   import SnowToggle from '../lib/SnowToggle.svelte';
+  import GlassPicker from '../lib/GlassPicker.svelte';
 
   let taps = 0;
   function secret() {
@@ -76,6 +77,8 @@
     <input type="checkbox" bind:checked={draft.oled} onchange={() => { applyTheme(draft.oled); commit(); }} />
     <span><b>{t('oled')}</b><small>{t('oledHint')}</small></span>
   </label>
+
+  <GlassPicker />
 
   <SnowToggle />
 
