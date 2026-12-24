@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { snow } from './snow-setting.svelte.js';
-  import { createPile, isWinter, land, push, roll } from './snow.js';
+  import { createPile, drag, grab, isWinter, land } from './snow.js';
 
   let canvas = $state();
   let winter = $state(isWinter());
@@ -25,13 +25,56 @@
     let scanned = 0;
     let mouse = null;
     let moved = 0;
+    let held = null;
 
     const random = (min, max) => min + Math.random() * (max - min);
     const flake = (y) => ({ x: random(0, innerWidth), y, vx: random(-8, 8), vy: random(25, 55), r: random(1, 2.6) });
 
     function onmove(e) {
-      if (mouse) moved = e.clientX - mouse.x;
+      if (mouse) moved += e.clientX - mouse.x;
       mouse = { x: e.clientX, y: e.clientY };
+    }
+
+    function onleave() {
+      mouse = null;
+    }
+
+    function release(left, top) {
+      const { ball } = held;
+      held = null;
+      const vx = Math.max(-320, Math.min(320, ball.vx));
+      falling.push({ x: left + ball.x, y: top - ball.radius, vx, vy: -60, r: ball.radius, limit: top + 80 });
+    }
+
+    function play(buttons, dt) {
+      if (held) {
+        const b = buttons.find((item) => item.pile === held.pile);
+        if (!b) {
+          held = null;
+          return;
+        }
+        held.left = b.left;
+        held.top = b.top;
+        const x = mouse ? mouse.x - b.left : -1;
+        const near = mouse && mouse.y >= b.top - 45 && mouse.y <= b.top + 20;
+        if (near && x >= 0 && x < b.pile.depth.length) {
+          drag(b.pile, held.ball, x, dt);
+          return;
+        }
+        if (near) drag(b.pile, held.ball, Math.max(-1, Math.min(b.pile.depth.length, x)), dt);
+        release(b.left, b.top);
+        return;
+      }
+      if (!mouse || Math.abs(moved) < 2) return;
+      for (const b of buttons) {
+        const x = mouse.x - b.left;
+        if (mouse.y < b.top - 16 || mouse.y > b.top + 8 || x < 0 || x >= b.pile.depth.length) continue;
+        const ball = grab(b.pile, x);
+        if (ball) {
+          held = { pile: b.pile, ball, left: b.left, top: b.top };
+          return;
+        }
+      }
     }
 
     function visibleButtons() {
@@ -61,13 +104,18 @@
     }
 
     function drawPile({ pile, left, top }) {
-      const { depth, ball } = pile;
+      const { depth } = pile;
       ctx.beginPath();
       ctx.moveTo(left, top);
-      for (let i = 0; i < depth.length; i += 3) ctx.lineTo(left + i, top - depth[i]);
+      for (let i = 0; i < depth.length; i += 4) {
+        const near = depth.subarray(Math.max(0, i - 7), i + 8);
+        ctx.lineTo(left + i, top - near.reduce((sum, value) => sum + value, 0) / near.length);
+      }
       ctx.lineTo(left + depth.length, top);
       ctx.fill();
-      if (!ball) return;
+    }
+
+    function drawBall({ ball, left, top }) {
       const x = left + ball.x;
       const y = top - ball.radius;
       ctx.beginPath();
@@ -82,7 +130,7 @@
 
     function tick(now) {
       frame = requestAnimationFrame(tick);
-      if (now - last < 32) return;
+      if (now - last < 15) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
@@ -112,19 +160,17 @@
         f.x += f.vx * dt;
         f.y += f.vy * dt;
         const hit = buttons.find(
-          (b) => before < b.top && f.y >= b.top && f.x >= b.left && f.x < b.left + b.pile.depth.length && Math.random() < 0.4,
+          (b) => before < b.top && f.y >= b.top && f.x >= b.left && f.x < b.left + b.pile.depth.length && Math.random() < 0.65,
         );
-        if (hit) land(hit.pile, f.x - hit.left, f.r * 3);
+        if (hit) land(hit.pile, f.x - hit.left, f.r * 6);
         if (hit || f.y > innerHeight) flakes[i] = flake(-4);
       }
 
       for (const b of buttons) {
-        if (moved && mouse && mouse.y >= b.top - 12 && mouse.y <= b.top + 5) push(b.pile, mouse.x - b.left, moved);
-        const ball = roll(b.pile, dt);
-        if (ball) {
-          falling.push({ x: b.left + ball.x, y: b.top - ball.radius, vx: ball.speed * 0.6, vy: 0, r: ball.radius, limit: b.top + 80 });
-        }
+        const size = b.pile.depth.length;
+        if (Math.random() < (dt * size) / 25) land(b.pile, random(0, size), 5);
       }
+      play(buttons, dt);
       moved = 0;
 
       falling = falling.filter((p) => {
@@ -146,6 +192,7 @@
       });
 
       buttons.forEach(drawPile);
+      if (held) drawBall(held);
       ctx.beginPath();
       for (const list of [flakes, falling, splinters]) {
         for (const p of list) dot(p.x, p.y, p.r);
@@ -154,10 +201,12 @@
     }
 
     addEventListener('pointermove', onmove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onleave);
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
       removeEventListener('pointermove', onmove);
+      document.documentElement.removeEventListener('pointerleave', onleave);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
   });
