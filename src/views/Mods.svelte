@@ -1,4 +1,6 @@
 <script>
+  import { listen } from '@tauri-apps/api/event';
+  import { onMount, tick } from 'svelte';
   import { app, current, toast } from '../lib/state.svelte.js';
   import { t } from '../lib/i18n.svelte.js';
   import { call } from '../lib/actions.svelte.js';
@@ -21,6 +23,10 @@
   let busy = $state(new Set());
   let pack = $state(null);
   let opened = $state(null);
+  let active = $state(null);
+  let percent = $state(null);
+  let list;
+  let queue = Promise.resolve();
   let ticket = 0;
   let next = 0;
   let debounce;
@@ -54,15 +60,31 @@
     if (instanceId === inst.id) pack = status;
   }
 
+  function keepDetails(files) {
+    const byFile = new Map(installedFiles.map((f) => [f.file, f]));
+    const icons = new Map(installedFiles.filter((f) => f.project_id).map((f) => [f.project_id, f.icon]));
+    return files.map((f) => {
+      const old = byFile.get(f.file);
+      return { ...f, title: old?.title ?? f.title, icon: old?.icon ?? icons.get(f.project_id) ?? null, update: old?.update ?? false };
+    });
+  }
+
+  async function showInstalled(files) {
+    const top = list?.scrollTop ?? 0;
+    installedFiles = files;
+    await tick();
+    if (list) list.scrollTop = top;
+  }
+
   async function loadInstalled() {
     const args = { kind, instanceId: inst.id };
     const same = () => args.kind === kind && args.instanceId === inst.id;
     const read = (cmd) => call(cmd, args, { quiet: true }).catch(() => null);
     const plain = await read('list_installed');
     if (!same()) return;
-    installedFiles = plain ?? [];
+    if (plain) await showInstalled(keepDetails(plain));
     const rich = await read('enrich_installed');
-    if (rich && same()) installedFiles = rich;
+    if (rich && same()) await showInstalled(rich);
     if (same() && tab === 'installed' && args.kind === 'mod' && inst.loader === 'fabric') await checkPack(args.instanceId);
   }
   const outdated = $derived(new Map(installedFiles.filter((f) => f.update).map((f) => [f.project_id, f])));
@@ -169,11 +191,30 @@
     }
   }
 
-  const install = (hit) =>
-    withBusy(hit.project_id, async () => {
-      await call('install_project', { kind, projectId: hit.project_id, title: hit.title, instanceId: inst.id });
-      await loadInstalled();
+  onMount(() => {
+    const unlisten = listen('progress', ({ payload }) => {
+      if (active && payload.stage === 'mods' && payload.total) percent = Math.floor((payload.done * 100) / payload.total);
     });
+    return () => unlisten.then((stop) => stop());
+  });
+
+  function install(hit) {
+    const args = { kind, projectId: hit.project_id, title: hit.title, instanceId: inst.id };
+    return withBusy(args.projectId, () => {
+      const job = queue.then(async () => {
+        active = args.projectId;
+        percent = null;
+        try {
+          await call('install_project', args);
+          await loadInstalled();
+        } finally {
+          active = null;
+        }
+      });
+      queue = job.catch(() => {});
+      return job;
+    });
+  }
 
   async function toggle(f) {
     await call('toggle_installed', { kind, instanceId: inst.id, file: f.file });
@@ -194,15 +235,21 @@
     });
 </script>
 
+{#snippet downloadButton(id, label, run, icon)}
+  {@const done = active === id ? percent : null}
+  <button class="install" class:loading={busy.has(id)} style:--done="{done ?? 0}%" disabled={busy.has(id)} onclick={run}>
+    {#if icon && !busy.has(id)}<Icon name={icon} size={18} />{/if}
+    {!busy.has(id) ? label : done === null ? t('installing') : `${done}%`}
+  </button>
+{/snippet}
+
 {#snippet installControl(h)}
   {#if outdated.has(h.project_id)}
-    <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>{t('update')}</button>
+    {@render downloadButton(h.project_id, t('update'), () => install(h))}
   {:else if installedIds.has(h.project_id)}
     <span class="done"><Icon name="check" size={18} />{t('alreadyInstalled')}</span>
   {:else}
-    <button class="install" disabled={busy.has(h.project_id)} onclick={() => install(h)}>
-      <Icon name="download" size={18} />{busy.has(h.project_id) ? t('installing') : t('install')}
-    </button>
+    {@render downloadButton(h.project_id, t('install'), () => install(h), 'download')}
   {/if}
 {/snippet}
 
@@ -247,13 +294,13 @@
         </button>
       {/if}
     </div>
-    <ul class="list">
+    <ul class="list" bind:this={list}>
       {#each listed as f (f.file)}
         <li class:off={!f.enabled}>
           {#if f.icon}<img src={f.icon} alt="" />{:else}<span class="tile">{f.title[0]?.toUpperCase()}</span>{/if}
           <div class="text">{#if f.project_id}{@render name(f.project_id, f.title)}{:else}<b>{f.title}</b>{/if}<small>{f.file.replace(/\.disabled$/, '')}</small></div>
           {#if f.update}
-            <button class="install" disabled={busy.has(f.project_id)} onclick={() => update(f)}>{t('update')}</button>
+            {@render downloadButton(f.project_id, t('update'), () => update(f))}
           {/if}
           <label class="switch" title={f.enabled ? t('enabled') : t('disabled')}>
             <input type="checkbox" checked={f.enabled} onchange={() => toggle(f)} />
@@ -266,7 +313,7 @@
   {:else if noLoader}
     <p class="empty">{t('needFabric')}</p>
   {:else}
-    <ul class="list" {onscroll}>
+    <ul class="list" {onscroll} bind:this={list}>
       {#each hits as h (h.project_id)}
         <li>
           {#if h.icon_url}<img src={h.icon_url} alt="" loading="lazy" />{:else}<span class="tile">{h.title[0]}</span>{/if}
@@ -327,6 +374,7 @@
   .text small { color: var(--faint); }
   .install { display: flex; align-items: center; gap: 8px; background: var(--raise); border: 1px solid var(--line); font-weight: 600; padding: 9px 16px; border-radius: var(--r-sm); min-width: 130px; justify-content: center; }
   .install:not(:disabled):hover { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
+  .install.loading { opacity: 1; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 55%, transparent) var(--done), var(--raise) var(--done)); }
   .done { display: flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; min-width: 130px; justify-content: center; }
   .switch input { accent-color: var(--brand); width: 18px; height: 18px; padding: 0; cursor: pointer; }
   .icon { width: 36px; height: 36px; border-radius: 9px; color: var(--mute); display: grid; place-items: center; }
