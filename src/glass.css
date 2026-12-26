@@ -1,5 +1,5 @@
 :root[data-glass]:not([data-oled]) {
-  --side: rgba(20, 23, 28, 0.38);
+  --side: rgba(20, 23, 28, calc(var(--solid, 0.45) * 0.84));
   --stripe: rgba(255, 255, 255, 0.025);
   --panel: rgba(255, 255, 255, 0.06);
   --raise: rgba(255, 255, 255, 0.09);
@@ -9,8 +9,8 @@
   --faint: #a9b0b8;
   --mute: #c4cad1;
 
-  & body { background: rgba(22, 25, 30, 0.45); }
-  & header.bar { background: rgba(20, 23, 28, 0.3); }
+  & body { background: rgba(22, 25, 30, var(--solid, 0.45)); }
+  & header.bar { background: rgba(20, 23, 28, calc(var(--solid, 0.45) * 0.67)); }
   & ::-webkit-scrollbar-thumb { border: 3px solid transparent; background-clip: padding-box; background-color: rgba(255, 255, 255, 0.2); }
 
   & .pane .list li:not(.empty),
