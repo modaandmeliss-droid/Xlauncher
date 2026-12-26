@@ -8,6 +8,7 @@
   import LanguagePicker from '../lib/LanguagePicker.svelte';
   import SnowToggle from '../lib/SnowToggle.svelte';
   import GlassPicker from '../lib/GlassPicker.svelte';
+  import CornerSlider from '../lib/CornerSlider.svelte';
 
   let taps = 0;
   function secret() {
@@ -79,6 +80,8 @@
   </label>
 
   <GlassPicker />
+
+  <CornerSlider />
 
   <SnowToggle />
 

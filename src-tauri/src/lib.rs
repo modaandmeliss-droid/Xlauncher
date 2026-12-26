@@ -1,3 +1,4 @@
+mod corners;
 mod discord;
 mod error;
 mod fabric;
@@ -1025,6 +1026,7 @@ pub fn run() {
             loader_versions,
             enrich_installed,
             uninstall,
+            corners::set_corners,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start XLauncher");
