@@ -1,11 +1,11 @@
 <script>
   import { app } from './state.svelte.js';
-  import { glass, modes, setGlass, setClarity, setRound } from './glass.svelte.js';
+  import { glass, modes, setGlass, setClarity } from './glass.svelte.js';
 
   const texts = {
-    uk: { clarity: 'Прозорість', round: 'Заокруглені краї', full: 'Неперевершений', medium: 'Середнє', off: 'Вимк.', hint: 'Неперевершений показує розмитий робочий стіл, Середнє — розмитий фон лаунчера. В OLED режимі скло вимкнене.' },
-    ru: { clarity: 'Прозрачность', round: 'Скруглённые края', full: 'Непревзойдённый', medium: 'Средний', off: 'Выкл.', hint: 'Непревзойдённый показывает размытый рабочий стол, Средний — размытый фон лаунчера. В OLED режиме стекло выключено.' },
-    en: { clarity: 'Transparency', round: 'Rounded corners', full: 'Ultimate', medium: 'Medium', off: 'Off', hint: 'Ultimate shows your blurred desktop, Medium a blurred launcher backdrop. OLED mode turns glass off.' },
+    uk: { clarity: 'Прозорість', full: 'Неперевершений', medium: 'Середнє', off: 'Вимк.', hint: 'Неперевершений показує розмитий робочий стіл, Середнє — розмитий фон лаунчера. В OLED режимі скло вимкнене.' },
+    ru: { clarity: 'Прозрачность', full: 'Непревзойдённый', medium: 'Средний', off: 'Выкл.', hint: 'Непревзойдённый показывает размытый рабочий стол, Средний — размытый фон лаунчера. В OLED режиме стекло выключено.' },
+    en: { clarity: 'Transparency', full: 'Ultimate', medium: 'Medium', off: 'Off', hint: 'Ultimate shows your blurred desktop, Medium a blurred launcher backdrop. OLED mode turns glass off.' },
   };
   const text = $derived(texts[app.settings.language] ?? texts.en);
 </script>
@@ -26,10 +26,6 @@
       <input type="range" min="0" max="90" step="5" value={glass.clarity} oninput={(e) => setClarity(e.currentTarget.valueAsNumber)} />
     </label>
   {/if}
-  <label>
-    <span class="row">{text.round}<b>{glass.round}%</b></span>
-    <input type="range" min="0" max="200" step="10" value={glass.round} oninput={(e) => setRound(e.currentTarget.valueAsNumber)} />
-  </label>
 </div>
 
 <style>

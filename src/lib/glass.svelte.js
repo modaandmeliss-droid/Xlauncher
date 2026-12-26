@@ -13,14 +13,12 @@ function stored(key, fallback, max) {
 export const glass = $state({
   mode: modes.includes(saved) ? saved : 'off',
   clarity: stored('glass-clarity', 55, 90),
-  round: stored('corner-round', 100, 200),
 });
 
 function paint() {
   const { style } = document.documentElement;
   if (glass.mode === 'full') style.setProperty('--solid', (100 - glass.clarity) / 100);
   else style.removeProperty('--solid');
-  style.setProperty('--round', glass.round / 100);
 }
 
 async function apply(mode) {
@@ -47,12 +45,6 @@ export function setGlass(mode) {
 export function setClarity(value) {
   glass.clarity = value;
   localStorage.setItem('glass-clarity', value);
-  paint();
-}
-
-export function setRound(value) {
-  glass.round = value;
-  localStorage.setItem('corner-round', value);
   paint();
 }
 

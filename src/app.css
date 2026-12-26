@@ -44,6 +44,8 @@
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; }
 body {
+  contain: paint;
+  clip-path: inset(0 round var(--corner, 8px));
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
