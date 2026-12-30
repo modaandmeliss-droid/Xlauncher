@@ -1,50 +1,74 @@
 use tauri::WebviewWindow;
 
 #[tauri::command]
-pub fn set_corners(window: WebviewWindow, radius: u32) -> Result<(), String> {
+pub fn set_corners(window: WebviewWindow, radius: u32, system: bool) -> Result<(), String> {
     #[cfg(windows)]
-    clip(&window, radius).map_err(|e| e.to_string())?;
+    frame::apply(window.hwnd().map_err(|e| e.to_string())?.0 as _, radius, system);
     #[cfg(not(windows))]
-    let _ = (window, radius);
+    let _ = (window, radius, system);
     Ok(())
 }
 
 #[cfg(windows)]
-fn clip(window: &WebviewWindow, radius: u32) -> tauri::Result<()> {
+mod frame {
     use windows_sys::Win32::{
-        Foundation::{POINT, RECT},
-        Graphics::Gdi::{ClientToScreen, CreateRoundRectRgn, DeleteObject, SetWindowRgn},
-        UI::WindowsAndMessaging::*,
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        Graphics::Dwm::*,
+        UI::{
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::*,
+        },
     };
 
-    let hwnd = window.hwnd()?.0 as _;
-    let diameter = (f64::from(radius.min(40)) * window.scale_factor()? * 2.0).round() as i32;
-    let maximized = window.is_maximized()?;
+    const ID: usize = 1;
+    const CAPTION: u32 = WS_CAPTION | WS_SYSMENU;
+    const UAH_DRAW_CAPTION: u32 = 0x00AE;
+    const UAH_DRAW_FRAME: u32 = 0x00AF;
 
-    unsafe {
-        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-        let plain = style & !((WS_CAPTION | WS_SYSMENU) as isize);
-        if style != plain {
-            SetWindowLongPtrW(hwnd, GWL_STYLE, plain);
-            let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
-            SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, keep | SWP_FRAMECHANGED);
+    unsafe extern "system" fn guard(
+        hwnd: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        match message {
+            WM_STYLECHANGING if wparam as i32 == GWL_STYLE => {
+                (*(lparam as *mut STYLESTRUCT)).styleNew &= !CAPTION;
+            }
+            WM_NCACTIVATE => return DefSubclassProc(hwnd, message, wparam, -1),
+            UAH_DRAW_CAPTION | UAH_DRAW_FRAME => return 0,
+            WM_NCDESTROY => {
+                RemoveWindowSubclass(hwnd, Some(guard), ID);
+            }
+            _ => {}
         }
+        DefSubclassProc(hwnd, message, wparam, lparam)
+    }
 
-        let region = if maximized {
-            std::ptr::null_mut()
-        } else {
-            let mut outer: RECT = std::mem::zeroed();
-            let mut inner: RECT = std::mem::zeroed();
-            let mut origin: POINT = std::mem::zeroed();
-            GetWindowRect(hwnd, &mut outer);
-            GetClientRect(hwnd, &mut inner);
-            ClientToScreen(hwnd, &mut origin);
-            let (left, top) = (origin.x - outer.left, origin.y - outer.top);
-            CreateRoundRectRgn(left, top, left + inner.right + 1, top + inner.bottom + 1, diameter, diameter)
+    unsafe fn set<T>(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE, value: T) {
+        DwmSetWindowAttribute(hwnd, attribute as u32, (&value as *const T).cast(), size_of::<T>() as u32);
+    }
+
+    pub fn apply(hwnd: HWND, radius: u32, system: bool) {
+        let corner = match radius {
+            _ if !system => DWMWCP_DONOTROUND,
+            0 => DWMWCP_DONOTROUND,
+            1..=4 => DWMWCP_ROUNDSMALL,
+            _ => DWMWCP_ROUND,
         };
-        if SetWindowRgn(hwnd, region, 1) == 0 && !region.is_null() {
-            DeleteObject(region);
+
+        unsafe {
+            SetWindowSubclass(hwnd, Some(guard), ID, 0);
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            if style as u32 & CAPTION != 0 {
+                SetWindowLongPtrW(hwnd, GWL_STYLE, style & !(CAPTION as isize));
+                let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+                SetWindowPos(hwnd, std::ptr::null_mut(), 0, 0, 0, 0, keep | SWP_FRAMECHANGED);
+            }
+            set(hwnd, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE);
+            set(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, corner);
         }
     }
-    Ok(())
 }
