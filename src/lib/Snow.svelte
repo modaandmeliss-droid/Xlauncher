@@ -83,7 +83,8 @@
         const box = el.getBoundingClientRect();
         if (box.width < 80 || box.height < 30) continue;
         const style = getComputedStyle(el);
-        if (style.backgroundColor === 'rgba(0, 0, 0, 0)' && !parseFloat(style.borderTopWidth)) continue;
+        const side = el.closest('aside');
+        if (!side && style.backgroundColor === 'rgba(0, 0, 0, 0)' && !parseFloat(style.borderTopWidth)) continue;
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 3);
         if (!el.contains(hit)) continue;
         const inset = Math.min(8, parseFloat(style.borderTopLeftRadius) || 0) / 2;
@@ -93,7 +94,7 @@
           pile = createPile(width);
           piles.set(el, pile);
         }
-        found.push({ pile, left: box.left + inset, top: box.top + 1 });
+        found.push({ pile, left: box.left + inset, top: box.top + 1, scale: side && box.height <= 46 ? 0.45 : 1 });
       }
       return found;
     }
@@ -103,12 +104,12 @@
       ctx.arc(x, y, r, 0, Math.PI * 2);
     }
 
-    function drawPile({ pile, left, top }) {
+    function drawPile({ pile, left, top, scale }) {
       const shade = ctx.createLinearGradient(0, top - 14, 0, top + 3);
       shade.addColorStop(0, '#ffffff');
       shade.addColorStop(1, '#d3ddec');
       ctx.fillStyle = shade;
-      tracePile(ctx, pile, left, top);
+      tracePile(ctx, pile, left, top, scale);
       ctx.fill();
     }
 

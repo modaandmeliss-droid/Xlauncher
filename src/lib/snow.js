@@ -18,10 +18,10 @@ function heightAt(depth, i) {
   return average * wave * reach * (2 - reach);
 }
 
-export function tracePile(ctx, { depth }, left, top) {
+export function tracePile(ctx, { depth }, left, top, scale = 1) {
   const right = left + depth.length;
   const points = [];
-  for (let i = 3; i < depth.length; i += 3) points.push([left + i, top - heightAt(depth, i)]);
+  for (let i = 3; i < depth.length; i += 3) points.push([left + i, top - heightAt(depth, i) * scale]);
   points.push([right, top]);
 
   ctx.beginPath();
