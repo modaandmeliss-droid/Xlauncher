@@ -3,9 +3,9 @@
   import { glass, modes, setGlass, setClarity, setBlur } from './glass.svelte.js';
 
   const texts = {
-    uk: { clarity: 'Прозорість', blur: 'Блюр', levels: ['Немає', 'Легкий', 'Сильний'], full: 'Неперевершений', medium: 'Середнє', off: 'Вимк.', hint: 'Неперевершений показує розмитий робочий стіл, Середнє — розмитий фон лаунчера. В OLED режимі скло вимкнене.' },
-    ru: { clarity: 'Прозрачность', blur: 'Блюр', levels: ['Нет', 'Лёгкий', 'Сильный'], full: 'Непревзойдённый', medium: 'Средний', off: 'Выкл.', hint: 'Непревзойдённый показывает размытый рабочий стол, Средний — размытый фон лаунчера. В OLED режиме стекло выключено.' },
-    en: { clarity: 'Transparency', blur: 'Blur', levels: ['None', 'Light', 'Strong'], full: 'Ultimate', medium: 'Medium', off: 'Off', hint: 'Ultimate shows your blurred desktop, Medium a blurred launcher backdrop. OLED mode turns glass off.' },
+    uk: { clarity: 'Прозорість', blur: 'Блюр', levels: ['Вимк.', 'Увімк.'], full: 'Неперевершений', medium: 'Середнє', off: 'Вимк.', hint: 'Неперевершений показує розмитий робочий стіл, Середнє — розмитий фон лаунчера. В OLED режимі скло вимкнене.' },
+    ru: { clarity: 'Прозрачность', blur: 'Блюр', levels: ['Выкл.', 'Вкл.'], full: 'Непревзойдённый', medium: 'Средний', off: 'Выкл.', hint: 'Непревзойдённый показывает размытый рабочий стол, Средний — размытый фон лаунчера. В OLED режиме стекло выключено.' },
+    en: { clarity: 'Transparency', blur: 'Blur', levels: ['Off', 'On'], full: 'Ultimate', medium: 'Medium', off: 'Off', hint: 'Ultimate shows your blurred desktop, Medium a blurred launcher backdrop. OLED mode turns glass off.' },
   };
   const text = $derived(texts[app.settings.language] ?? texts.en);
 </script>
@@ -28,7 +28,7 @@
       </label>
       <label>
         <span class="row">{text.blur}<b>{text.levels[glass.blur]}</b></span>
-        <input type="range" min="0" max="2" value={glass.blur} onchange={(e) => setBlur(e.currentTarget.valueAsNumber)} />
+        <input type="range" min="0" max="1" value={glass.blur} onchange={(e) => setBlur(e.currentTarget.valueAsNumber)} />
       </label>
     </div>
   {/if}

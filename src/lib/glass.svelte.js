@@ -14,7 +14,7 @@ function stored(key, fallback, max) {
 export const glass = $state({
   mode: modes.includes(saved) ? saved : 'off',
   clarity: stored('glass-clarity', 55, 90),
-  blur: stored('glass-blur', 2, 2),
+  blur: stored('glass-blur', 1, 1),
 });
 
 function paint() {
@@ -23,7 +23,7 @@ function paint() {
   else style.removeProperty('--solid');
 }
 
-const backdrops = [null, Effect.Blur, Effect.Acrylic];
+const backdrops = [null, Effect.Acrylic];
 let queue = Promise.resolve();
 
 async function backdrop(effect) {
