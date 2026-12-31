@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { snow } from './snow-setting.svelte.js';
-  import { createPile, drag, grab, isWinter, land } from './snow.js';
+  import { createPile, drag, grab, isWinter, land, tracePile } from './snow.js';
 
   let canvas = $state();
   let winter = $state(isWinter());
@@ -104,14 +104,11 @@
     }
 
     function drawPile({ pile, left, top }) {
-      const { depth } = pile;
-      ctx.beginPath();
-      ctx.moveTo(left, top);
-      for (let i = 0; i < depth.length; i += 4) {
-        const near = depth.subarray(Math.max(0, i - 7), i + 8);
-        ctx.lineTo(left + i, top - near.reduce((sum, value) => sum + value, 0) / near.length);
-      }
-      ctx.lineTo(left + depth.length, top);
+      const shade = ctx.createLinearGradient(0, top - 14, 0, top + 3);
+      shade.addColorStop(0, '#ffffff');
+      shade.addColorStop(1, '#d3ddec');
+      ctx.fillStyle = shade;
+      tracePile(ctx, pile, left, top);
       ctx.fill();
     }
 
@@ -192,6 +189,7 @@
       });
 
       buttons.forEach(drawPile);
+      ctx.fillStyle = '#eef2f8';
       if (held) drawBall(held);
       ctx.beginPath();
       for (const list of [flakes, falling, splinters]) {
