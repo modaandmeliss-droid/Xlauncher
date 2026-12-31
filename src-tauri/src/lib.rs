@@ -17,6 +17,7 @@ mod skin;
 mod skinhost;
 mod store;
 mod timings;
+mod update;
 mod wardrobe;
 #[cfg(windows)]
 mod window;
@@ -1027,6 +1028,8 @@ pub fn run() {
             enrich_installed,
             uninstall,
             corners::set_corners,
+            update::check_update,
+            update::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start XLauncher");

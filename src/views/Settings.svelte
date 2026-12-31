@@ -9,6 +9,7 @@
   import SnowToggle from '../lib/SnowToggle.svelte';
   import GlassPicker from '../lib/GlassPicker.svelte';
   import CornerSlider from '../lib/CornerSlider.svelte';
+  import { updateText, checkUpdate } from '../lib/update.svelte.js';
 
   let taps = 0;
   function secret() {
@@ -136,6 +137,8 @@
   <button class="ghost" onclick={() => call('open_folder', { instanceId: '', sub: '' })}>
     <Icon name="folder" size={18} />{t('launcherFolder')}
   </button>
+
+  <button class="ghost" onclick={() => checkUpdate({ manual: true })}>{updateText().check}</button>
 
   <button class="version" onclick={secret}>XLauncher {version} beta</button>
 </section>

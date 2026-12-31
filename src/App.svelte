@@ -17,9 +17,12 @@
   import Settings from './views/Settings.svelte';
   import Utilities from './views/Utilities.svelte';
   import { watchResources } from './lib/monitor.svelte.js';
+  import { checkUpdate } from './lib/update.svelte.js';
 
   let failure = $state('');
-  onMount(() => init().catch((e) => (failure = String(e))));
+  onMount(() => {
+    init().then(() => checkUpdate()).catch((e) => (failure = String(e)));
+  });
 
   const close = () => (app.dialog = null);
 
