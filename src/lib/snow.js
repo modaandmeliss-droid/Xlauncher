@@ -10,6 +10,34 @@ export function createPile(width) {
 
 const edge = (pile, i) => Math.min(1, Math.sqrt((Math.min(i, pile.depth.length - 1 - i) + 1) / 8));
 
+function heightAt(depth, i) {
+  const near = depth.subarray(Math.max(0, i - 7), i + 8);
+  const average = near.reduce((sum, value) => sum + value, 0) / near.length;
+  const reach = Math.max(0, Math.min(1, i / 18, (depth.length - i) / 18));
+  const wave = 1 + 0.26 * Math.sin(i / 7) + 0.14 * Math.sin(i / 3.4 + 2);
+  return average * wave * reach * (2 - reach);
+}
+
+export function tracePile(ctx, { depth }, left, top) {
+  const right = left + depth.length;
+  const points = [];
+  for (let i = 3; i < depth.length; i += 3) points.push([left + i, top - heightAt(depth, i)]);
+  points.push([right, top]);
+
+  ctx.beginPath();
+  ctx.moveTo(left, top);
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [nextX, nextY] = points[i + 1];
+    ctx.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+  }
+  ctx.quadraticCurveTo(right, top, right, top);
+  ctx.quadraticCurveTo(right + 3, top + 2.5, right - 4, top + 2.5);
+  ctx.lineTo(left + 4, top + 2.5);
+  ctx.quadraticCurveTo(left - 3, top + 2.5, left, top);
+  ctx.closePath();
+}
+
 export function land(pile, x, amount) {
   const column = Math.floor(x);
   for (let offset = -5; offset <= 5; offset++) {
